@@ -1,0 +1,98 @@
+/* index.css - Signature Magnific Japanese Editorial Theme (Yellow & Graphite) */
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@600;700;800;900&family=JetBrains+Mono:wght@400;500;600&display=swap');
+
+:root {
+  --bg-primary: #faf7f2;
+  --bg-secondary: #ffffff;
+  --font-display: 'Syne', 'Outfit', sans-serif;
+  --font-body: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  /* Signature Yellow Editorial Accents */
+  --yellow-primary: #facc15;
+  --yellow-dark: #eab308;
+  --yellow-deep: #ca8a04;
+  --yellow-accent: #fde047;
+  --yellow-soft: #fef08a;
+  --yellow-subtle: #fefce8;
+  
+  --border-color: #e8e2d8;
+  --border-subtle: #f0eae1;
+  
+  --text-main: #18181b;
+  --text-muted: #52525b;
+  --text-light: #71717a;
+
+  --card-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.03), 0 0 0 1px rgba(0, 0, 0, 0.04);
+  --card-shadow-hover: 0 12px 28px -6px rgba(0, 0, 0, 0.08), 0 0 0 1px rgba(234, 179, 8, 0.3);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  background-color: var(--bg-primary);
+  color: var(--text-main);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+
+h1, h2, h3, h4, .brand-title, .editorial-hero-title, .chapter-title-text, .hero-title {
+  font-family: var(--font-display);
+}
+
+code, pre {
+  font-family: var(--font-mono);
+}
+
+a {
+  color: var(--text-main);
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+a:hover {
+  color: var(--yellow-deep);
+}
+
+button {
+  font-family: inherit;
+  transition: all 0.15s ease;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+
+input, textarea, select {
+  font-family: inherit;
+  transition: all 0.2s ease;
+}
+
+input:focus, textarea:focus, select:focus {
+  outline: none;
+  border-color: var(--yellow-dark) !important;
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.25) !important;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--bg-primary);
+}
+
+::-webkit-scrollbar-thumb {
+  background: #e4dcd3;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #d1c5b8;
+}

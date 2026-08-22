@@ -1,0 +1,407 @@
+/* src/pages/Landing.css - Magnific Japanese Editorial Hero Layout (Full Screen Edge-to-Edge) */
+
+.magnific-hero-wrapper {
+  width: 100%;
+  min-height: 100vh;
+  height: 100vh;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 80px 1fr;
+  gap: 0;
+  background: #ffffff;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+/* 1. Left Minimal Icon Rail */
+.magnific-left-rail {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 32px;
+  padding: 36px 0;
+  background: #fbf9f5;
+  border-right: 1px solid #ede7dc;
+  height: 100vh;
+  box-sizing: border-box;
+  z-index: 10;
+}
+
+.rail-icon-btn {
+  width: 46px;
+  height: 46px;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+  color: #71717a;
+  text-decoration: none;
+}
+
+.rail-icon-btn:hover {
+  background: #f0eae0;
+  color: #18181b;
+  transform: scale(1.06);
+}
+
+.rail-icon-btn.active {
+  background: #fde047;
+  color: #18181b;
+  box-shadow: 0 4px 12px rgba(234, 179, 8, 0.25);
+}
+
+/* 2. Main Presentation Canvas Card (Full Screen) */
+.magnific-main-card {
+  background: #ffffff;
+  height: 100vh;
+  padding: 0 64px 32px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  box-sizing: border-box;
+  overflow-y: auto;
+  position: relative;
+}
+
+/* Top Navbar inside Canvas */
+.magnific-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #f4efe9;
+  height: 80px;
+  flex-shrink: 0;
+  position: relative;
+}
+
+.magnific-brand-left {
+  display: flex;
+  align-items: center;
+}
+
+.magnific-logo-link {
+  display: flex;
+  flex-direction: column;
+  text-decoration: none;
+  line-height: 1.1;
+}
+
+.magnific-logo-bold {
+  font-size: 20px;
+  font-weight: 900;
+  letter-spacing: 0.12em;
+  color: #18181b;
+  font-family: var(--font-display);
+}
+
+.magnific-logo-sub {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  color: #71717a;
+}
+
+.magnific-menu-nav {
+  display: flex;
+  align-items: center;
+  gap: 36px;
+  height: 100%;
+}
+
+.magnific-nav-item {
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #52525b;
+  text-decoration: none;
+  transition: color 0.15s ease;
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.magnific-nav-item:hover {
+  color: #18181b;
+}
+
+.magnific-nav-item.active-text {
+  color: #18181b;
+}
+
+/* Yellow Drop Tab Highlight */
+.magnific-nav-item.tab-highlight {
+  background: #facc15;
+  color: #18181b;
+  padding: 0 24px;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  font-weight: 900;
+  border-bottom-left-radius: 6px;
+  border-bottom-right-radius: 6px;
+  box-shadow: 0 6px 16px rgba(250, 204, 21, 0.4);
+  transition: transform 0.15s ease;
+}
+
+.magnific-nav-item.tab-highlight:hover {
+  background: #eab308;
+  transform: translateY(2px);
+}
+
+.magnific-nav-search {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  color: #18181b;
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+
+.magnific-nav-search:hover {
+  background: #f4efe9;
+}
+
+/* Split Hero Layout */
+.magnific-hero-body {
+  display: grid;
+  grid-template-columns: 1.15fr 1fr;
+  gap: 60px;
+  align-items: center;
+  flex: 1;
+  padding: 24px 0 16px;
+}
+
+/* Left Column: Black & White Illustration */
+.magnific-art-column {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  height: 100%;
+}
+
+.magnific-art-frame {
+  width: 100%;
+  max-width: 620px;
+  border-radius: 24px;
+  overflow: hidden;
+  border: 1px solid #e8e2d8;
+  background: #faf7f2;
+  position: relative;
+  box-shadow: 0 16px 40px -10px rgba(0, 0, 0, 0.08);
+}
+
+.magnific-art-img {
+  width: 100%;
+  max-height: 520px;
+  height: auto;
+  display: block;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+
+.magnific-art-frame:hover .magnific-art-img {
+  transform: scale(1.02);
+}
+
+.art-corner-tag {
+  position: absolute;
+  bottom: 16px;
+  left: 16px;
+  background: #ffffff;
+  border: 1px solid #e8e2d8;
+  padding: 5px 12px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.15em;
+  color: #18181b;
+}
+
+/* Right Column: Bold Typography */
+.magnific-text-column {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  padding-right: 20px;
+  max-width: 580px;
+}
+
+.magnific-heading-wrap {
+  display: flex;
+  flex-direction: column;
+  position: relative;
+}
+
+.magnific-hero-title {
+  font-size: 64px;
+  font-weight: 900;
+  letter-spacing: -0.01em;
+  color: #18181b;
+  margin: 0;
+  line-height: 1.05;
+  font-family: var(--font-display);
+}
+
+.title-people {
+  display: block;
+}
+
+.yellow-o {
+  display: inline-block;
+  color: #eab308;
+  position: relative;
+}
+
+.magnific-accent-line {
+  width: 220px;
+  height: 5px;
+  background: #18181b;
+  margin-top: 18px;
+  border-radius: 3px;
+}
+
+.magnific-hero-desc {
+  font-size: 16px;
+  line-height: 1.65;
+  color: #52525b;
+  margin: 0;
+}
+
+.magnific-action-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-top: 4px;
+}
+
+.magnific-know-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 34px;
+  background: #18181b;
+  color: #ffffff;
+  border-radius: 40px;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+  transition: all 0.2s ease;
+}
+
+.magnific-know-more-btn:hover {
+  background: #27272a;
+  color: #ffffff;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.25);
+}
+
+.btn-arrow {
+  font-size: 17px;
+  transition: transform 0.2s ease;
+}
+
+.magnific-know-more-btn:hover .btn-arrow {
+  transform: translateX(4px);
+}
+
+.magnific-secondary-btn {
+  display: inline-flex;
+  align-items: center;
+  padding: 14px 26px;
+  background: #ffffff;
+  color: #18181b;
+  border: 1.5px solid #18181b;
+  border-radius: 40px;
+  font-size: 13.5px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.magnific-secondary-btn:hover {
+  background: #f4efe9;
+  transform: translateY(-2px);
+}
+
+/* Bottom Pagination & Meta */
+.magnific-bottom-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 14px;
+  border-top: 1px solid #f4efe9;
+  flex-shrink: 0;
+}
+
+.yellow-dots-pagination {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.yellow-dots-pagination .dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #fde047;
+}
+
+.yellow-dots-pagination .dot.active {
+  width: 28px;
+  border-radius: 5px;
+  background: #eab308;
+}
+
+.meta-stats-tag {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #71717a;
+}
+
+/* Responsive */
+@media (max-width: 1024px) {
+  .magnific-hero-wrapper {
+    grid-template-columns: 1fr;
+    height: auto;
+    overflow: visible;
+  }
+  .magnific-left-rail {
+    display: none;
+  }
+  .magnific-main-card {
+    height: auto;
+    padding: 0 24px 32px;
+  }
+  .magnific-hero-body {
+    grid-template-columns: 1fr;
+    gap: 36px;
+  }
+  .magnific-hero-title {
+    font-size: 48px;
+  }
+}
+
+@media (max-width: 640px) {
+  .magnific-main-card {
+    padding: 0 18px 24px;
+  }
+  .magnific-hero-title {
+    font-size: 36px;
+  }
+  .magnific-menu-nav {
+    gap: 16px;
+  }
+  .magnific-nav-item.tab-highlight {
+    padding: 0 14px;
+  }
+}

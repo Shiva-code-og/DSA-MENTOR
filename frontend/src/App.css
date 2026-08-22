@@ -1,0 +1,186 @@
+/* App.css - Signature Japanese Editorial Theme Navbar */
+
+.nav-header {
+  background: #ffffff;
+  border-bottom: 1px solid #ede8de;
+  box-shadow: 0 4px 16px -2px rgba(0, 0, 0, 0.03);
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  height: 62px;
+  display: flex;
+  align-items: center;
+}
+
+.nav-container {
+  width: 100%;
+  max-width: 1600px;
+  margin: 0 auto;
+  padding: 0 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.nav-left {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+}
+
+.nav-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 17px;
+  font-weight: 900;
+  color: #18181b;
+  text-decoration: none;
+  letter-spacing: 0.06em;
+  font-family: var(--font-display);
+}
+
+.nav-logo-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background: #fde047;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid #facc15;
+  box-shadow: 0 2px 8px rgba(234, 179, 8, 0.3);
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #52525b;
+  text-decoration: none;
+  transition: all 0.15s ease;
+}
+
+.nav-link:hover {
+  color: #18181b;
+  background: #f4efe9;
+}
+
+.nav-link.active {
+  background: #facc15;
+  color: #18181b;
+  font-weight: 800;
+  box-shadow: 0 2px 10px rgba(250, 204, 21, 0.35);
+}
+
+.nav-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.nav-user-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nav-streak-badge {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: #fef9c3;
+  color: #a16207;
+  padding: 6px 14px;
+  border-radius: 9999px;
+  font-size: 12.5px;
+  font-weight: 800;
+  border: 1px solid #fde047;
+}
+
+.nav-profile-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 16px;
+  background: #f4efe9;
+  color: #18181b;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.15s ease;
+  border: 1px solid #e8e2d8;
+}
+
+.nav-profile-btn:hover {
+  background: #ede8de;
+}
+
+.nav-logout-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  background: transparent;
+  color: #71717a;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  border: 1px solid #e8e2d8;
+}
+
+.nav-logout-btn:hover {
+  background: #fee2e2;
+  color: #dc2626;
+  border-color: #fecaca;
+}
+
+.nav-auth-buttons {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.nav-login-btn {
+  padding: 7px 16px;
+  color: #18181b;
+  font-size: 13.5px;
+  font-weight: 700;
+  text-decoration: none;
+  border-radius: 8px;
+  transition: all 0.15s ease;
+}
+
+.nav-login-btn:hover {
+  background: #f4efe9;
+}
+
+.nav-signup-btn {
+  padding: 8px 18px;
+  background: #18181b;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 800;
+  border-radius: 8px;
+  text-decoration: none;
+  transition: all 0.15s ease;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.nav-signup-btn:hover {
+  background: #27272a;
+  transform: translateY(-1px);
+}
