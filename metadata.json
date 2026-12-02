@@ -1,0 +1,8 @@
+{
+  "name": "DSA Mentor",
+  "description": "Algorithmic Intuition & Socratic Roadmap with 16-Chapter Conceptual Clarity, live LeetCode curriculum, and AI Code Evaluation",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
