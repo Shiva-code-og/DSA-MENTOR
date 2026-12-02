@@ -50,15 +50,61 @@ router.post('/login', async (req, res) => {
     }
 });
 
+// Compute consecutive daily activity streak ending today or yesterday
+function calculateStreak(dates) {
+    if (!dates || dates.length === 0) return 0;
+
+    const activeDays = new Set(
+        dates.map(d => new Date(d).toISOString().slice(0, 10))
+    );
+
+    const today = new Date();
+    const toKey = (date) => date.toISOString().slice(0, 10);
+
+    let cursor = new Date(Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate()));
+    if (!activeDays.has(toKey(cursor))) {
+        cursor.setUTCDate(cursor.getUTCDate() - 1);
+        if (!activeDays.has(toKey(cursor))) {
+            return 0;
+        }
+    }
+
+    let streak = 0;
+    while (activeDays.has(toKey(cursor))) {
+        streak++;
+        cursor.setUTCDate(cursor.getUTCDate() - 1);
+    }
+    return streak;
+}
+
 // GET Current user profile and activity stats
 router.get('/me', auth, async (req, res) => {
     try {
         const user = await User.findById(req.userId).select('-passwordHash');
         if (!user) return res.status(404).json({ error: 'User not found' });
 
-        const totalSubmissions = await Submission.countDocuments({ userId: req.userId });
-        const passedSubmissions = await Submission.countDocuments({ userId: req.userId, status: 'passed' });
-        const customEvaluations = await CustomSubmission.countDocuments({ userId: req.userId });
+        const [submissions, customSubmissions] = await Promise.all([
+            Submission.find({ userId: req.userId }).select('status createdAt'),
+            CustomSubmission.find({ userId: req.userId }).select('aiEvaluation.verdict createdAt')
+        ]);
+
+        const totalSubmissions = submissions.length;
+        const passedSubmissions = submissions.filter(s => s.status === 'passed').length;
+        const customEvaluations = customSubmissions.length;
+        const customPassed = customSubmissions.filter(c => {
+            const v = (c.aiEvaluation?.verdict || '').toLowerCase();
+            return v.includes('accepted') || v.includes('passed');
+        }).length;
+
+        const totalAttempts = totalSubmissions + customEvaluations;
+        const totalPassed = passedSubmissions + customPassed;
+        const passRate = totalAttempts > 0 ? Math.round((totalPassed / totalAttempts) * 100) : 0;
+
+        const allDates = [
+            ...submissions.map(s => s.createdAt),
+            ...customSubmissions.map(c => c.createdAt)
+        ].filter(Boolean);
+        const streak = calculateStreak(allDates);
 
         res.json({
             user,
@@ -66,7 +112,8 @@ router.get('/me', auth, async (req, res) => {
                 totalSubmissions,
                 passedSubmissions,
                 customEvaluations,
-                passRate: totalSubmissions > 0 ? Math.round((passedSubmissions / totalSubmissions) * 100) : 0
+                passRate,
+                streak
             }
         });
     } catch (err) {

@@ -268,6 +268,7 @@ export const CHAPTER_CONFIGS = [
 
 let dynamicModulesCache = null;
 let dynamicFlatProblemsCache = null;
+let rawProblemDictCache = null;
 
 // Dynamic problem transformer from raw API payload
 function transformRawProblem(p, rawId, isAnchor, chapter) {
@@ -324,23 +325,9 @@ function transformRawProblem(p, rawId, isAnchor, chapter) {
   };
 }
 
-/**
- * Pure dynamic fetcher for all Chapter-Wise Modules using the live API
- */
-export async function fetchChapterModules(customApiKey = API_KEY) {
-  if (dynamicModulesCache && dynamicModulesCache.length > 0) {
-    return dynamicModulesCache;
-  }
-
-  // Check sessionStorage
-  try {
-    const cached = sessionStorage.getItem('dsa_dynamic_chapter_modules');
-    if (cached) {
-      dynamicModulesCache = JSON.parse(cached);
-      return dynamicModulesCache;
-    }
-  } catch (e) {
-    // Storage access fallback
+async function fetchRawLeetCodeDict(customApiKey = API_KEY) {
+  if (rawProblemDictCache && rawProblemDictCache.size > 0) {
+    return rawProblemDictCache;
   }
 
   const headers = {
@@ -368,6 +355,31 @@ export async function fetchChapterModules(customApiKey = API_KEY) {
     problemDict.set(qId, p);
     if (p.titleSlug) problemDict.set(p.titleSlug.toLowerCase(), p);
   }
+
+  rawProblemDictCache = problemDict;
+  return problemDict;
+}
+
+/**
+ * Pure dynamic fetcher for all Chapter-Wise Modules using the live API
+ */
+export async function fetchChapterModules(customApiKey = API_KEY) {
+  if (dynamicModulesCache && dynamicModulesCache.length > 0) {
+    return dynamicModulesCache;
+  }
+
+  // Check sessionStorage
+  try {
+    const cached = sessionStorage.getItem('dsa_dynamic_chapter_modules');
+    if (cached) {
+      dynamicModulesCache = JSON.parse(cached);
+      return dynamicModulesCache;
+    }
+  } catch (e) {
+    // Storage access fallback
+  }
+
+  const problemDict = await fetchRawLeetCodeDict(customApiKey);
 
   // Construct dynamic chapters
   const builtModules = CHAPTER_CONFIGS.map(ch => {
@@ -434,4 +446,57 @@ export async function getAllDynamicCuratedProblems() {
 
   dynamicFlatProblemsCache = flat;
   return flat;
+}
+
+function findMatchingChapter(rawProblem) {
+  const tags = (rawProblem.topicTags || []).map(t => (t.slug || t.name || '').toLowerCase());
+  const matched = CHAPTER_CONFIGS.find(ch =>
+    ch.topicKeywords.some(kw => tags.some(t => t.includes(kw)))
+  );
+  return matched || {
+    id: 'leetcode-practice',
+    chapterNumber: 0,
+    title: 'LeetCode Random Practice',
+    icon: '🎲',
+    keyPatterns: ['Problem Solving']
+  };
+}
+
+/**
+ * Fetch a random problem directly from the LeetCode API dataset
+ */
+export async function fetchRandomLeetCodeProblem(excludeIds = {}) {
+  const problemDict = await fetchRawLeetCodeDict();
+  const uniqueProblems = [];
+  const seen = new Set();
+
+  for (const p of problemDict.values()) {
+    const qId = String(p.frontendQuestionId || p.questionId || '');
+    if (!qId || seen.has(qId)) continue;
+    seen.add(qId);
+    // Prefer free problems with English content
+    if (!p.paidOnly && (p.content?.en || p.content?.cn)) {
+      uniqueProblems.push(p);
+    }
+  }
+
+  const unsolved = uniqueProblems.filter(p => !excludeIds[String(p.frontendQuestionId || p.questionId)]);
+  const pool = unsolved.length > 0 ? unsolved : uniqueProblems;
+  if (pool.length === 0) return null;
+
+  const picked = pool[Math.floor(Math.random() * pool.length)];
+  const qId = String(picked.frontendQuestionId || picked.questionId);
+  return transformRawProblem(picked, qId, false, findMatchingChapter(picked));
+}
+
+/**
+ * Look up any LeetCode problem by ID or slug from the full LeetCode API dataset
+ */
+export async function getLeetCodeProblemByIdOrSlug(idOrSlug) {
+  const problemDict = await fetchRawLeetCodeDict();
+  const key = String(idOrSlug).toLowerCase().trim();
+  const raw = problemDict.get(String(idOrSlug).trim()) || problemDict.get(key);
+  if (!raw) return null;
+  const qId = String(raw.frontendQuestionId || key);
+  return transformRawProblem(raw, qId, false, findMatchingChapter(raw));
 }

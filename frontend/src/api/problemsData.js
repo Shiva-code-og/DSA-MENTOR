@@ -1,11 +1,23 @@
 // src/api/problemsData.js
 // Dynamic Problem Fetching Layer
 
-import { fetchChapterModules, getAllDynamicCuratedProblems, CHAPTER_CONFIGS } from './modulesData';
+import {
+  fetchChapterModules,
+  getAllDynamicCuratedProblems,
+  fetchRandomLeetCodeProblem,
+  getLeetCodeProblemByIdOrSlug,
+  CHAPTER_CONFIGS
+} from './modulesData';
 
 let memoryCache = null;
 
-export { fetchChapterModules, getAllDynamicCuratedProblems, CHAPTER_CONFIGS };
+export {
+  fetchChapterModules,
+  getAllDynamicCuratedProblems,
+  fetchRandomLeetCodeProblem,
+  getLeetCodeProblemByIdOrSlug,
+  CHAPTER_CONFIGS
+};
 
 export async function fetchAllLeetCodeProblems() {
   if (memoryCache && memoryCache.length > 0) {
@@ -28,5 +40,8 @@ export async function getProblemById(idOrSlug) {
          p.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') === target
   );
 
-  return found || list[0];
+  if (found) return found;
+
+  const fromFullApi = await getLeetCodeProblemByIdOrSlug(idOrSlug);
+  return fromFullApi || list[0];
 }

@@ -1,7 +1,9 @@
 // src/pages/ProblemList.jsx
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { fetchChapterModules, CHAPTER_CONFIGS } from '../api/modulesData';
+import { fetchChapterModules, fetchRandomLeetCodeProblem, CHAPTER_CONFIGS } from '../api/modulesData';
+import api from '../api/axios';
+import { useAuth } from '../context/AuthContext';
 import {
   SparklesIcon,
   BookOpenIcon,
@@ -24,9 +26,12 @@ import './ProblemList.css';
 
 export default function ProblemList() {
   const navigate = useNavigate();
+  const { token, user } = useAuth();
   const [modules, setModules] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [streak, setStreak] = useState(0);
+  const [pickingRandom, setPickingRandom] = useState(false);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedDifficulty, setSelectedDifficulty] = useState('ALL');
@@ -45,15 +50,41 @@ export default function ProblemList() {
   // Track expanded cheatsheets
   const [expandedCheatsheets, setExpandedCheatsheets] = useState({});
 
-  // Solved state tracking in localStorage
+  const solvedStorageKey = `dsa_solved_problems_${user?.id || 'guest'}`;
+
+  // Solved state tracking in localStorage (scoped per user)
   const [solvedProblems, setSolvedProblems] = useState(() => {
     try {
-      const saved = localStorage.getItem('dsa_solved_problems');
+      const saved = localStorage.getItem(solvedStorageKey);
       return saved ? JSON.parse(saved) : {};
     } catch {
       return {};
     }
   });
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(solvedStorageKey);
+      setSolvedProblems(saved ? JSON.parse(saved) : {});
+    } catch {
+      setSolvedProblems({});
+    }
+  }, [solvedStorageKey]);
+
+  // Fetch user's real streak from backend
+  useEffect(() => {
+    if (!token) {
+      setStreak(0);
+      return;
+    }
+    api.get('/auth/me')
+      .then((res) => {
+        setStreak(res.data?.stats?.streak ?? 0);
+      })
+      .catch(() => {
+        setStreak(0);
+      });
+  }, [token, user?.id]);
 
   // Fetch dynamic chapter modules on mount
   useEffect(() => {
@@ -84,7 +115,7 @@ export default function ProblemList() {
     setSolvedProblems(prev => {
       const updated = { ...prev, [pId]: !prev[pId] };
       try {
-        localStorage.setItem('dsa_solved_problems', JSON.stringify(updated));
+        localStorage.setItem(solvedStorageKey, JSON.stringify(updated));
       } catch (err) {
         console.error('Failed to save solved state:', err);
       }
@@ -201,7 +232,22 @@ export default function ProblemList() {
     }).filter(Boolean);
   }, [modules, searchQuery, selectedDifficulty, filterType, selectedChapterFilter, solvedProblems]);
 
-  const handlePickRandom = () => {
+  const handlePickRandom = async () => {
+    if (pickingRandom) return;
+    setPickingRandom(true);
+    try {
+      const random = await fetchRandomLeetCodeProblem(solvedProblems);
+      if (random) {
+        navigate(`/problems/${random.frontendQuestionId || random.id || random.titleSlug}`);
+        return;
+      }
+    } catch (err) {
+      console.error('Failed to fetch random LeetCode problem:', err);
+    } finally {
+      setPickingRandom(false);
+    }
+
+    // Fallback to loaded chapter pool if full API fails
     const unsolved = allProblems.filter(p => !solvedProblems[p.id]);
     const pool = unsolved.length > 0 ? unsolved : allProblems;
     if (pool.length === 0) return;
@@ -277,8 +323,12 @@ export default function ProblemList() {
           <div className="streak-callout">
             <FlameIcon size={18} color="#f43f5e" />
             <div>
-              <div className="streak-callout-title">3 Days Streak!</div>
-              <div className="streak-callout-sub">Keep the momentum going</div>
+              <div className="streak-callout-title">
+                {streak > 0 ? `${streak} Day${streak === 1 ? '' : 's'} Streak!` : '0 Days Streak'}
+              </div>
+              <div className="streak-callout-sub">
+                {streak > 0 ? 'Keep the momentum going' : 'Solve a problem today to start!'}
+              </div>
             </div>
           </div>
           <Link to="/custom" className="dsa-sidebar-sandbox-btn">
@@ -333,9 +383,9 @@ export default function ProblemList() {
                 <SparklesIcon size={13} color="#ffffff" />
                 <span>Next Unsolved</span>
               </button>
-              <button onClick={handlePickRandom} className="hero-random-btn" title="Pick Random Practice Sum">
+              <button onClick={handlePickRandom} disabled={pickingRandom} className="hero-random-btn" title="Pick Random LeetCode Problem">
                 <ShuffleIcon size={13} />
-                <span>Random</span>
+                <span>{pickingRandom ? 'Picking...' : 'Random'}</span>
               </button>
             </div>
           </div>

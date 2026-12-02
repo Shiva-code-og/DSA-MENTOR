@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
 import api from '../api/axios';
+import { useAuth } from '../context/AuthContext';
 import {
   SparklesIcon,
   BrainIcon,
@@ -14,6 +15,7 @@ import {
 import './Profile.css';
 
 export default function Profile() {
+  const { user: authUser } = useAuth();
   const [profileData, setProfileData] = useState(null);
   const [customHistory, setCustomHistory] = useState([]);
   const [platformSubmissions, setPlatformSubmissions] = useState([]);
@@ -24,13 +26,18 @@ export default function Profile() {
 
   useEffect(() => {
     fetchProfileAndHistory();
-  }, []);
+  }, [authUser?.id]);
 
   const fetchProfileAndHistory = async () => {
     setLoading(true);
     try {
       const [meRes, histRes, subRes] = await Promise.all([
-        api.get('/auth/me').catch(() => ({ data: { user: { name: 'LeetCode Engineer', email: 'user@leetcode.com' }, stats: { customEvaluations: 4, totalSubmissions: 12, passRate: 85 } } })),
+        api.get('/auth/me').catch(() => ({
+          data: {
+            user: authUser || { name: 'DSA Learner', email: '' },
+            stats: { customEvaluations: 0, totalSubmissions: 0, passRate: 0, streak: 0 }
+          }
+        })),
         api.get('/problems/custom-history').catch(() => ({ data: [] })),
         api.get('/submissions').catch(() => ({ data: [] }))
       ]);
@@ -64,7 +71,10 @@ export default function Profile() {
     );
   }
 
-  const { user, stats } = profileData || { user: {}, stats: {} };
+  const { user, stats } = profileData || { user: authUser || {}, stats: {} };
+  const memberSince = user.createdAt
+    ? `Member since ${new Date(user.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}`
+    : 'Active DSA Mentor Member';
 
   return (
     <div className="profile-container">
@@ -72,13 +82,13 @@ export default function Profile() {
       <div className="profile-user-banner">
         <div className="profile-user-left">
           <div className="profile-avatar">
-            {user.name ? user.name.charAt(0).toUpperCase() : 'L'}
+            {user.name ? user.name.charAt(0).toUpperCase() : (user.email ? user.email.charAt(0).toUpperCase() : 'U')}
           </div>
           <div>
-            <h1 className="profile-user-name">{user.name || 'DSA Engineer'}</h1>
-            <p className="profile-user-email">{user.email || 'user@leetcode.com'}</p>
+            <h1 className="profile-user-name">{user.name || 'DSA Learner'}</h1>
+            <p className="profile-user-email">{user.email || ''}</p>
             <span className="profile-member-since">
-              <ClockIcon size={13} color="#ffa116" /> Active LeetCode Member
+              <ClockIcon size={13} color="#ffa116" /> {memberSince}
             </span>
           </div>
         </div>
@@ -86,15 +96,19 @@ export default function Profile() {
         {/* Stats Grid */}
         <div className="profile-stats-grid">
           <div className="profile-stat-card">
-            <span className="profile-stat-val">{stats.customEvaluations || customHistory.length || 0}</span>
+            <span className="profile-stat-val">{stats.streak ?? 0}d</span>
+            <span className="profile-stat-label">Day Streak</span>
+          </div>
+          <div className="profile-stat-card">
+            <span className="profile-stat-val">{stats.customEvaluations ?? customHistory.length ?? 0}</span>
             <span className="profile-stat-label">Custom Solved</span>
           </div>
           <div className="profile-stat-card">
-            <span className="profile-stat-val">{stats.totalSubmissions || platformSubmissions.length || 0}</span>
+            <span className="profile-stat-val">{stats.totalSubmissions ?? platformSubmissions.length ?? 0}</span>
             <span className="profile-stat-label">Submissions</span>
           </div>
           <div className="profile-stat-card">
-            <span className="profile-stat-val stat-success">{stats.passRate || 75}%</span>
+            <span className="profile-stat-val stat-success">{stats.passRate ?? 0}%</span>
             <span className="profile-stat-label">Acceptance</span>
           </div>
         </div>
