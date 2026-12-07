@@ -6,14 +6,29 @@ const deepseek = process.env.DEEPSEEK_API_KEY
   ? new OpenAI({ baseURL: 'https://api.deepseek.com', apiKey: process.env.DEEPSEEK_API_KEY })
   : null;
 
-const GROQ_MODEL = 'groq/compound-mini';
-const GROQ_DEEP_MODEL = 'groq/compound';
+const GROQ_MODEL = 'openai/gpt-oss-20b';
+const GROQ_DEEP_MODEL = 'openai/gpt-oss-120b';
 
 function cleanJsonResponse(text) {
     if (!text) return '';
     // Strip <think>...</think> reasoning blocks if model outputs them
     let cleaned = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
     cleaned = cleaned.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
+    // Extract JSON object or array if surrounded by extra text
+    const firstObj = cleaned.indexOf('{');
+    const firstArr = cleaned.indexOf('[');
+    let start = -1;
+    let end = -1;
+    if (firstArr !== -1 && (firstObj === -1 || firstArr < firstObj)) {
+        start = firstArr;
+        end = cleaned.lastIndexOf(']');
+    } else if (firstObj !== -1) {
+        start = firstObj;
+        end = cleaned.lastIndexOf('}');
+    }
+    if (start !== -1 && end > start) {
+        cleaned = cleaned.slice(start, end + 1);
+    }
     return cleaned;
 }
 

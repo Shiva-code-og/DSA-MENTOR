@@ -40,16 +40,18 @@ public:
   const [useDeepThinking, setUseDeepThinking] = useState(false);
   const [evaluating, setEvaluating] = useState(false);
   const [result, setResult] = useState(null);
+  const [error, setError] = useState(null);
   const [activeTab, setActiveTab] = useState('approach');
 
   const handleEvaluate = async (e) => {
     if (e) e.preventDefault();
     if (!problemStatement.trim() || !code.trim()) {
-      alert('Please provide both the problem statement and your code!');
+      setError('Please provide both the problem statement and your code!');
       return;
     }
     setEvaluating(true);
     setResult(null);
+    setError(null);
     try {
       const res = await api.post('/problems/custom-evaluate', {
         problemStatement,
@@ -59,7 +61,12 @@ public:
       });
       setResult(res.data);
     } catch (err) {
-      alert(err.response?.data?.error || 'Evaluation failed');
+      const msg =
+        err.response?.data?.error ||
+        err.response?.data?.message ||
+        err.message ||
+        'Evaluation failed';
+      setError(msg);
     } finally {
       setEvaluating(false);
     }
@@ -134,6 +141,17 @@ public:
               className="sandbox-textarea"
             />
           </div>
+
+          {/* Error Banner */}
+          {error && (
+            <div className="sandbox-input-card" style={{ borderColor: '#ff375f', background: 'rgba(255,55,95,0.08)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#ff375f', fontWeight: 700, fontSize: 13.5, marginBottom: 4 }}>
+                <AlertTriangleIcon size={15} color="#ff375f" />
+                <span>Evaluation Failed</span>
+              </div>
+              <p style={{ fontSize: 13, color: '#f3f4f6', lineHeight: 1.5, margin: 0 }}>{error}</p>
+            </div>
+          )}
 
           {/* AI Result Card */}
           {result && (
