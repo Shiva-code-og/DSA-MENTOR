@@ -90,6 +90,8 @@ Create a `.env` file in the `backend/` directory:
 ```env
 PORT=5001
 MONGO_URI=mongodb://localhost:27017/dsa-mentor
+GROQ_API_KEY=your_groq_api_key
+# DEEPSEEK_API_KEY=your_optional_deepseek_api_key
 JWT_SECRET=your_super_secret_jwt_key
 GEMINI_API_KEY=your_gemini_api_key_here
 ```
@@ -111,6 +113,7 @@ npm install
 *(Optional)* Create a `.env` file in the `frontend/` directory for custom LeetCode API headers:
 ```env
 VITE_LEETCODE_API_KEY=your_optional_api_key
+# If hosting the frontend and backend separately, set VITE_API_URL to the backend URL ending in /api.
 ```
 
 Start the frontend development server:

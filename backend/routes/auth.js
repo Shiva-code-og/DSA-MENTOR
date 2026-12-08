@@ -84,16 +84,16 @@ router.get('/me', auth, async (req, res) => {
         if (!user) return res.status(404).json({ error: 'User not found' });
 
         const [submissions, customSubmissions] = await Promise.all([
-            Submission.find({ userId: req.userId }).select('status createdAt'),
-            CustomSubmission.find({ userId: req.userId }).select('aiEvaluation.verdict createdAt')
+            Submission.find({ userId: req.userId }).select('status createdAt').lean(),
+            CustomSubmission.find({ userId: req.userId }).select('aiEvaluation.verdict createdAt').lean()
         ]);
 
         const totalSubmissions = submissions.length;
         const passedSubmissions = submissions.filter(s => s.status === 'passed').length;
         const customEvaluations = customSubmissions.length;
         const customPassed = customSubmissions.filter(c => {
-            const v = (c.aiEvaluation?.verdict || '').toLowerCase();
-            return v.includes('accepted') || v.includes('passed');
+            const verdict = c.aiEvaluation?.verdict?.trim().toLowerCase();
+            return verdict === 'accepted' || verdict === 'passed';
         }).length;
 
         const totalAttempts = totalSubmissions + customEvaluations;

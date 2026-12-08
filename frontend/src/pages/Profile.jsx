@@ -9,51 +9,54 @@ import {
   BrainIcon,
   CodeIcon,
   BookOpenIcon,
-  ClockIcon,
-  CheckCircleIcon
+  ClockIcon
 } from '../components/Icons';
 import './Profile.css';
 
 export default function Profile() {
-  const { user: authUser } = useAuth();
+  const { token, logout } = useAuth();
   const [profileData, setProfileData] = useState(null);
   const [customHistory, setCustomHistory] = useState([]);
   const [platformSubmissions, setPlatformSubmissions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [selectedHistoryItem, setSelectedHistoryItem] = useState(null);
   const [activeTab, setActiveTab] = useState('custom'); // 'custom' | 'platform'
-  const [solutionTab, setSolutionTab] = useState('approach');
+  const [error, setError] = useState('');
+  const [sessionExpired, setSessionExpired] = useState(false);
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
-    fetchProfileAndHistory();
-  }, [authUser?.id]);
-
-  const fetchProfileAndHistory = async () => {
+    const controller = new AbortController();
+    const config = { signal: controller.signal };
     setLoading(true);
-    try {
-      const [meRes, histRes, subRes] = await Promise.all([
-        api.get('/auth/me').catch(() => ({
-          data: {
-            user: authUser || { name: 'DSA Learner', email: '' },
-            stats: { customEvaluations: 0, totalSubmissions: 0, passRate: 0, streak: 0 }
-          }
-        })),
-        api.get('/problems/custom-history').catch(() => ({ data: [] })),
-        api.get('/submissions').catch(() => ({ data: [] }))
-      ]);
-      setProfileData(meRes.data);
-      setCustomHistory(histRes.data || []);
-      setPlatformSubmissions(subRes.data || []);
-    } catch (err) {
-      console.error('Failed to load profile:', err);
-    } finally {
-      setLoading(false);
-    }
-  };
+    setError('');
+    setSessionExpired(false);
+    setSelectedHistoryItem(null);
+
+    Promise.all([
+      api.get('/auth/me', config),
+      api.get('/problems/custom-history', config),
+      api.get('/submissions', config)
+    ]).then(([me, history, submissions]) => {
+      if (controller.signal.aborted) return;
+      setProfileData(me.data);
+      setCustomHistory(history.data);
+      setPlatformSubmissions(submissions.data);
+    }).catch(err => {
+      if (controller.signal.aborted) return;
+      setError(err.response?.status === 401
+        ? 'Your session expired. Sign in again to see your activity.'
+        : 'Could not load your profile and activity. Please try again.');
+      setSessionExpired(err.response?.status === 401);
+    }).finally(() => {
+      if (!controller.signal.aborted) setLoading(false);
+    });
+    return () => controller.abort();
+  }, [token, reload]);
 
   const getVerdictClass = (v = '') => {
-    const verdict = (v || '').toLowerCase();
-    if (verdict.includes('accepted') || verdict.includes('passed')) {
+    const verdict = (v || '').trim().toLowerCase();
+    if (verdict === 'accepted' || verdict === 'passed') {
       return 'verdict-accepted';
     }
     if (verdict.includes('inefficient')) {
@@ -66,12 +69,26 @@ export default function Profile() {
     return (
       <div className="profile-loading">
         <SparklesIcon size={32} color="#ffa116" />
-        <p className="profile-loading-text">Loading LeetCode Profile & Activity...</p>
+        <p className="profile-loading-text">Loading your profile and activity...</p>
       </div>
     );
   }
 
-  const { user, stats } = profileData || { user: authUser || {}, stats: {} };
+  if (error) {
+    return (
+      <div className="profile-loading">
+        <p role="alert">{error}</p>
+        {sessionExpired ? (
+          <Link to="/login" onClick={logout} className="profile-btn-cta">Sign in</Link>
+        ) : (
+          <button onClick={() => setReload(value => value + 1)} className="profile-btn-cta">Try again</button>
+        )}
+      </div>
+    );
+  }
+
+  const { user, stats } = profileData;
+  const selectedEvaluation = selectedHistoryItem?.aiEvaluation;
   const memberSince = user.createdAt
     ? `Member since ${new Date(user.createdAt).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}`
     : 'Active DSA Mentor Member';
@@ -100,11 +117,11 @@ export default function Profile() {
             <span className="profile-stat-label">Day Streak</span>
           </div>
           <div className="profile-stat-card">
-            <span className="profile-stat-val">{stats.customEvaluations ?? customHistory.length ?? 0}</span>
-            <span className="profile-stat-label">Custom Solved</span>
+            <span className="profile-stat-val">{stats.customEvaluations}</span>
+            <span className="profile-stat-label">Custom Evaluations</span>
           </div>
           <div className="profile-stat-card">
-            <span className="profile-stat-val">{stats.totalSubmissions ?? platformSubmissions.length ?? 0}</span>
+            <span className="profile-stat-val">{stats.totalSubmissions}</span>
             <span className="profile-stat-label">Submissions</span>
           </div>
           <div className="profile-stat-card">
@@ -160,13 +177,12 @@ export default function Profile() {
                       key={item._id}
                       onClick={() => {
                         setSelectedHistoryItem(item);
-                        setSolutionTab('approach');
                       }}
                       className={`profile-history-item-card ${isSelected ? 'selected' : ''}`}
                     >
                       <div className="history-item-header">
-                        <span className={`profile-badge ${getVerdictClass(evalData.verdict || 'Accepted')}`}>
-                          {evalData.verdict || 'Accepted'}
+                        <span className={`profile-badge ${getVerdictClass(evalData.verdict || 'Unavailable')}`}>
+                          {evalData.verdict || 'Unavailable'}
                         </span>
                         <span className="history-date-text">
                           {new Date(item.createdAt).toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
@@ -200,7 +216,7 @@ export default function Profile() {
                   <BrainIcon size={40} color="#ffa116" />
                   <h3 style={{ marginTop: 14, fontSize: 18, color: '#eff1f6' }}>Select a Past Problem</h3>
                   <p style={{ fontSize: 14, color: '#8a8a8a', maxWidth: 360, marginTop: 6, margin: '6px auto 0' }}>
-                    Click any question on the left to replay your submitted code, AI complexity metrics, flaw diagnosis, and optimal solution.
+                    Select an evaluation to see your code, AI feedback, and the suggested solution.
                   </p>
                 </div>
               ) : (
@@ -209,7 +225,7 @@ export default function Profile() {
                   <div className="profile-detail-card">
                     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 10 }}>
                       <span className={`profile-badge ${getVerdictClass(selectedHistoryItem.aiEvaluation?.verdict)}`}>
-                        {selectedHistoryItem.aiEvaluation?.verdict || 'Accepted'}
+                        {selectedHistoryItem.aiEvaluation?.verdict || 'Unavailable'}
                       </span>
                       <span className="history-date-text">
                         {new Date(selectedHistoryItem.createdAt).toLocaleString()}
@@ -240,28 +256,54 @@ export default function Profile() {
                   </div>
 
                   {/* AI Diagnosis Cards */}
-                  {selectedHistoryItem.aiEvaluation && (
+                  {selectedEvaluation && (
                     <div className="profile-detail-card">
                       <h3 className="detail-section-heading">AI Mentor Diagnosis</h3>
+                      <p className="detail-statement-text">
+                        Time {selectedEvaluation.timeComplexity || 'unavailable'} ? Space {selectedEvaluation.spaceComplexity || 'unavailable'}
+                      </p>
+                      {selectedEvaluation.complexityReasoning && (
+                        <p className="detail-statement-text">{selectedEvaluation.complexityReasoning}</p>
+                      )}
                       <p style={{ fontSize: 13.5, color: '#d1d5db', marginBottom: 12 }}>
-                        {selectedHistoryItem.aiEvaluation.summary}
+                        {selectedEvaluation.summary}
                       </p>
 
-                      {selectedHistoryItem.aiEvaluation.whatYouDidRight && (
+                      {selectedEvaluation.whatYouDidRight && (
                         <div style={{ background: 'rgba(0,184,163,0.08)', border: '1px solid #00b8a3', padding: 12, borderRadius: 6, marginBottom: 10 }}>
                           <strong style={{ color: '#00b8a3', fontSize: 12.5 }}>✅ What You Did Right:</strong>
-                          <p style={{ fontSize: 13, color: '#d1d5db', marginTop: 4 }}>{selectedHistoryItem.aiEvaluation.whatYouDidRight}</p>
+                          <p style={{ fontSize: 13, color: '#d1d5db', marginTop: 4 }}>{selectedEvaluation.whatYouDidRight}</p>
                         </div>
                       )}
 
-                      {selectedHistoryItem.aiEvaluation.issues && (
+                      {Boolean(selectedEvaluation.issues?.length) && (
                         <div style={{ background: 'rgba(255,55,95,0.08)', border: '1px solid #ff375f', padding: 12, borderRadius: 6 }}>
                           <strong style={{ color: '#ff375f', fontSize: 12.5 }}>⚠️ Issues & Edge Cases:</strong>
                           <p style={{ fontSize: 13, color: '#d1d5db', marginTop: 4 }}>
-                            {Array.isArray(selectedHistoryItem.aiEvaluation.issues) ? selectedHistoryItem.aiEvaluation.issues.join(', ') : selectedHistoryItem.aiEvaluation.issues}
+                            {Array.isArray(selectedEvaluation.issues) ? selectedEvaluation.issues.join(', ') : selectedEvaluation.issues}
                           </p>
                         </div>
                       )}
+                      {selectedEvaluation.direction && (
+                        <p className="detail-statement-text">{selectedEvaluation.direction}</p>
+                      )}
+                    </div>
+                  )}
+
+                  {selectedEvaluation?.optimalSolution?.optimalCode && (
+                    <div className="profile-detail-card">
+                      <h3 className="detail-section-heading">Suggested Solution</h3>
+                      <p className="detail-statement-text">{selectedEvaluation.optimalSolution.approach}</p>
+                      <p className="detail-statement-text">{selectedEvaluation.optimalSolution.walkthrough}</p>
+                      <div className="profile-editor-frame">
+                        <Editor
+                          height="240px"
+                          language={selectedHistoryItem.language}
+                          value={selectedEvaluation.optimalSolution.optimalCode}
+                          theme="vs-dark"
+                          options={{ readOnly: true, minimap: { enabled: false } }}
+                        />
+                      </div>
                     </div>
                   )}
                 </div>

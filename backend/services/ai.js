@@ -1,60 +1,61 @@
 const Groq = require('groq-sdk');
 const { OpenAI } = require('openai');
 
-const groq = new Groq({ apiKey: process.env.GROQ_API_KEY });
+const requestOptions = { timeout: 25000, maxRetries: 0 };
+const groq = process.env.GROQ_API_KEY
+  ? new Groq({ ...requestOptions, apiKey: process.env.GROQ_API_KEY })
+  : null;
 const deepseek = process.env.DEEPSEEK_API_KEY 
-  ? new OpenAI({ baseURL: 'https://api.deepseek.com', apiKey: process.env.DEEPSEEK_API_KEY })
+  ? new OpenAI({ ...requestOptions, baseURL: 'https://api.deepseek.com', apiKey: process.env.DEEPSEEK_API_KEY })
   : null;
 
 const GROQ_MODEL = 'openai/gpt-oss-20b';
 const GROQ_DEEP_MODEL = 'openai/gpt-oss-120b';
 
-function cleanJsonResponse(text) {
-    if (!text) return '';
-    // Strip <think>...</think> reasoning blocks if model outputs them
-    let cleaned = text.replace(/<think>[\s\S]*?<\/think>/gi, '');
-    cleaned = cleaned.replace(/```(?:json)?/gi, '').replace(/```/g, '').trim();
-    // Extract JSON object or array if surrounded by extra text
-    const firstObj = cleaned.indexOf('{');
-    const firstArr = cleaned.indexOf('[');
-    let start = -1;
-    let end = -1;
-    if (firstArr !== -1 && (firstObj === -1 || firstArr < firstObj)) {
-        start = firstArr;
-        end = cleaned.lastIndexOf(']');
-    } else if (firstObj !== -1) {
-        start = firstObj;
-        end = cleaned.lastIndexOf('}');
-    }
-    if (start !== -1 && end > start) {
-        cleaned = cleaned.slice(start, end + 1);
-    }
-    return cleaned;
-}
+async function chat(prompt, useDeepThinking = false, parse = value => value, jsonObject = false) {
+    const groqProvider = { client: groq, model: useDeepThinking ? GROQ_DEEP_MODEL : GROQ_MODEL };
+    const deepseekProvider = { client: deepseek, model: 'deepseek-chat' };
+    const providers = useDeepThinking
+        ? [deepseekProvider, groqProvider]
+        : [groqProvider, deepseekProvider];
 
-async function chat(prompt, useDeepThinking = false) {
-    // Attempt DeepSeek if selected & available
-    if (useDeepThinking && deepseek) {
+    for (const { client, model } of providers) {
+        if (!client) continue;
         try {
-            const completion = await deepseek.chat.completions.create({
-                model: 'deepseek-chat',
+            const completion = await client.chat.completions.create({
+                model,
                 messages: [{ role: 'user', content: prompt }],
                 temperature: 0.2,
+                ...(jsonObject && { response_format: { type: 'json_object' } }),
             });
-            const content = completion.choices[0]?.message?.content;
-            if (content) return content;
+            const content = completion.choices?.[0]?.message?.content?.trim();
+            if (!content) throw new Error('Empty AI response');
+            return parse(content);
         } catch (err) {
-            console.warn(`[DeepSeek Notice] Fallback to Groq LPU engine due to: ${err.message}`);
+            console.warn('AI response failed:', model, err.status || err.code || err.name);
         }
     }
+    throw Object.assign(new Error('The AI service is unavailable. Please try again shortly.'), { status: 503 });
+}
 
-    // Default ultra-fast Groq LPU engine
-    const completion = await groq.chat.completions.create({
-        model: useDeepThinking ? GROQ_DEEP_MODEL : GROQ_MODEL,
-        messages: [{ role: 'user', content: prompt }],
-        temperature: 0.2,
-    });
-    return completion.choices[0].message.content;
+function parseJson(content) {
+    return JSON.parse(content.replace(/^\x60\x60\x60(?:json)?\s*([\s\S]*?)\s*\x60\x60\x60$/i, '$1'));
+}
+
+function parseCustomEvaluation(content) {
+    const evaluation = parseJson(content);
+    const isText = value => typeof value === 'string';
+    const fields = ['summary', 'verdict', 'timeComplexity', 'spaceComplexity',
+        'complexityReasoning', 'whatYouDidRight', 'direction'];
+    const solutionFields = ['approach', 'walkthrough', 'optimalCode', 'timeComplexity', 'spaceComplexity'];
+    if (!fields.every(field => isText(evaluation?.[field]) && evaluation[field].trim()) ||
+        !Array.isArray(evaluation.issues) || !evaluation.issues.every(isText) ||
+        !Array.isArray(evaluation.testCases) ||
+        !evaluation.testCases.every(test => ['input', 'expected', 'explanation'].every(field => isText(test?.[field]))) ||
+        !solutionFields.every(field => isText(evaluation.optimalSolution?.[field]) && evaluation.optimalSolution[field].trim())) {
+        throw new Error('Incomplete evaluation response');
+    }
+    return evaluation;
 }
 
 // Estimate time/space complexity of user code
@@ -67,8 +68,7 @@ ${code}
 Respond with ONLY valid JSON, no markdown formatting, no backticks:
 {"time": "O(...)", "space": "O(...)", "reasoning": "one sentence explanation"}`;
 
-    const text = cleanJsonResponse(await chat(prompt, false));
-    return JSON.parse(text);
+    return chat(prompt, false, parseJson, true);
 }
 
 // Generate edge-case test cases for a problem
@@ -80,8 +80,7 @@ Problem: ${problemStatement}
 Respond with ONLY a valid JSON array, no markdown formatting, no backticks:
 [{"input": "...", "expectedOutput": "...", "category": "..."}]`;
 
-    const text = cleanJsonResponse(await chat(prompt, false));
-    return JSON.parse(text);
+    return chat(prompt, false, parseJson);
 }
 
 // Socratic hint — progressively more specific
@@ -130,8 +129,7 @@ Give structured feedback. Respond with ONLY valid JSON, no markdown:
   "complexityNote": "brief note on their current time/space complexity and what optimal looks like"
 }`;
 
-    const text = cleanJsonResponse(await chat(prompt, useDeepThinking));
-    return JSON.parse(text);
+    return chat(prompt, useDeepThinking, parseJson, true);
 }
 
 // Full solution reveal — approach + walkthrough + optimal code
@@ -159,12 +157,11 @@ Respond with ONLY valid JSON, no markdown formatting outside JSON, no backticks:
   "spaceComplexity": "O(...) with clear memory allocation reason"
 }`;
 
-    const text = cleanJsonResponse(await chat(prompt, useDeepThinking));
-    return JSON.parse(text);
+    return chat(prompt, useDeepThinking, parseJson, true);
 }
 
 // Comprehensive evaluation of a custom user-submitted problem & code (LeetCode style or CP style)
-async function evaluateCustomProblem(problemStatement, code, language, useDeepThinking = false) {
+async function evaluateCustomProblem(problemStatement, code, language, useDeepThinking = false, sampleInput = '') {
     const lang = language === 'python' ? 'Python' : 'C++';
 
     const prompt = `You are an expert DSA mentor AI evaluating a student's custom problem and their submitted code.
@@ -174,6 +171,8 @@ ${problemStatement}
 
 Student's ${lang} Code (supports LeetCode class Solution, standalone functions, or full CP main() programs):
 ${code}
+
+${sampleInput ? `Include a predicted result for this input in your analysis: ${sampleInput}` : ''}
 
 Perform a complete deep analysis of their algorithm and code logic regardless of whether they wrote a LeetCode class method or a full main() script.
 Respond with ONLY valid JSON, no markdown formatting, no backticks:
@@ -202,8 +201,7 @@ Respond with ONLY valid JSON, no markdown formatting, no backticks:
   }
 }`;
 
-    const text = cleanJsonResponse(await chat(prompt, useDeepThinking));
-    return JSON.parse(text);
+    return chat(prompt, useDeepThinking, parseCustomEvaluation, true);
 }
 
 module.exports = { 

@@ -1,10 +1,13 @@
 // src/context/AuthContext.jsx
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState } from 'react';
 
 const AuthContext = createContext();
 
 export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => localStorage.getItem('token') || null);
+  const [token, setToken] = useState(() => {
+    const saved = localStorage.getItem('token');
+    return saved?.startsWith('offline_session_') ? null : saved;
+  });
   const [user, setUser] = useState(() => {
     try {
       const saved = localStorage.getItem('dsa_user');

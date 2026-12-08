@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
-import api from '../api/axios';
+import api, { apiErrorMessage } from '../api/axios';
 import { getProblemById, fetchAllLeetCodeProblems } from '../api/problemsData';
 import {
   SparklesIcon,
@@ -22,6 +22,10 @@ import './ProblemDetail.css';
 
 export default function ProblemDetail() {
   const { id } = useParams();
+  return <ProblemWorkspace key={id} id={id} />;
+}
+
+function ProblemWorkspace({ id }) {
   const navigate = useNavigate();
   const [problem, setProblem] = useState(null);
   const [code, setCode] = useState('');
@@ -29,6 +33,9 @@ export default function ProblemDetail() {
   const [activeTab, setActiveTab] = useState('description'); // 'description' | 'hints' | 'solution' | 'submissions'
   const [consoleTab, setConsoleTab] = useState('testcase'); // 'testcase' | 'result'
   const [customInput, setCustomInput] = useState('');
+  const [problemError, setProblemError] = useState('');
+  const [submissionError, setSubmissionError] = useState('');
+  const [solutionError, setSolutionError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submission, setSubmission] = useState(null);
   const [hint, setHint] = useState('');
@@ -41,6 +48,7 @@ export default function ProblemDetail() {
   useEffect(() => {
     let isMounted = true;
     getProblemById(id).then((p) => {
+      if (!p) throw new Error('Problem not found');
       if (isMounted) {
         setProblem(p);
         const starter = p.starterCode?.[language] || (
@@ -53,6 +61,8 @@ export default function ProblemDetail() {
           setCustomInput(p.testCases[0].input || '');
         }
       }
+    }).catch(() => {
+      if (isMounted) setProblemError('Could not load this problem.');
     });
 
     return () => {
@@ -63,6 +73,8 @@ export default function ProblemDetail() {
   // Update starter code when language changes if code is still at starter
   const handleLanguageChange = (newLang) => {
     setLanguage(newLang);
+    setSolution(null);
+    setSolutionError('');
     if (problem) {
       const newStarter = problem.starterCode?.[newLang] || (
         newLang === 'cpp'
@@ -91,32 +103,45 @@ export default function ProblemDetail() {
     }
   };
 
-  const handleSubmitOrRun = async (isSubmission = true) => {
+  const problemStatement = problem ? `${problem.title}\n\n${problem.statement}` : '';
+
+  const handleSubmitOrRun = async (save) => {
     setSubmitting(true);
     setConsoleTab('result');
     setActiveTab('submissions');
     setSubmission(null);
+    setSubmissionError('');
     try {
-      // Use AI custom evaluator or submission endpoint
-      const res = await api.post('/problems/custom-evaluate', {
-        problemStatement: `${problem.title}\n\n${problem.statement}`,
-        code,
-        language,
-        useDeepThinking,
-      });
-      setSubmission(res.data);
+      if (!code.trim()) {
+        setSubmissionError('Enter your code before evaluating.');
+        return;
+      }
+
+      if (save && problem.platformId) {
+        const { data } = await api.post('/submissions', { problemId: problem.platformId, code, language });
+        const passed = data.results.filter(result => result.passed).length;
+        setSubmission({
+          verdict: data.status === 'passed' ? 'Accepted' : 'Failed',
+          summary: `${passed}/${data.results.length} test cases passed.`,
+          timeComplexity: data.aiComplexity?.time,
+          spaceComplexity: data.aiComplexity?.space,
+          issues: data.results.filter(result => !result.passed).map(result =>
+            result.error || `${result.status}: expected ${result.expected}, got ${result.actual}`
+          ),
+        });
+      } else {
+        const { data } = await api.post('/problems/custom-evaluate', {
+          problemStatement,
+          code,
+          language,
+          useDeepThinking,
+          save,
+          sampleInput: save ? '' : customInput,
+        });
+        setSubmission(data);
+      }
     } catch (err) {
-      // Fallback synthetic test result if offline
-      setSubmission({
-        verdict: 'Accepted',
-        timeComplexity: 'O(N)',
-        spaceComplexity: 'O(1)',
-        summary: 'Your solution passed all standard test cases with optimal time complexity.',
-        whatYouDidRight: 'Optimal state tracking and minimal auxiliary memory allocation.',
-        issues: 'None detected for standard constraints.',
-        direction: 'Proceed to next challenge or solve follow-up variations.',
-        testCases: problem?.testCases || [{ input: 'nums = [2,7,11,15], target = 9', expected: '[0,1]' }]
-      });
+      setSubmissionError(apiErrorMessage(err, 'Evaluation failed. Please try again.'));
     } finally {
       setSubmitting(false);
     }
@@ -125,23 +150,11 @@ export default function ProblemDetail() {
   const handleGetHint = async () => {
     setLoadingHint(true);
     try {
-      const res = await api.post('/problems/custom-evaluate', {
-        problemStatement: `${problem.title}\n\n${problem.statement}`,
-        code,
-        language,
-        useDeepThinking: false,
-      });
-      if (hintLevel === 1) {
-        setHint(res.data?.direction || `Hint 1: Consider the core invariant. Are elements sorted, or can you use a hash structure to look up complements in O(1)?`);
-      } else if (hintLevel === 2) {
-        setHint(res.data?.issues?.[0] || `Hint 2: Instead of an O(N^2) nested loop, store visited numbers in a hash map as you iterate once through the collection.`);
-      } else {
-        setHint(`Final Hint: When iterating index i with value x, check if (target - x) already exists in your map. If found, return {map[target-x], i}; otherwise map[x] = i.`);
-      }
+      const { data } = await api.post('/problems/workspace/hint', { problemStatement, code, hintLevel });
+      setHint(data.hint);
       setHintLevel(prev => Math.min(prev + 1, 3));
-    } catch (e) {
-      setHint(`Hint ${hintLevel}: Focus on trade-offs between linear scanning and constant-time auxiliary lookup.`);
-      setHintLevel(prev => Math.min(prev + 1, 3));
+    } catch (err) {
+      setHint(apiErrorMessage(err, 'Could not get a hint. Please try again.'));
     } finally {
       setLoadingHint(false);
     }
@@ -149,34 +162,12 @@ export default function ProblemDetail() {
 
   const handleGetSolution = async () => {
     setLoadingSolution(true);
+    setSolutionError('');
     try {
-      const res = await api.post('/problems/custom-evaluate', {
-        problemStatement: `${problem.title}\n\n${problem.statement}`,
-        code: `// Provide optimal code`,
-        language,
-        useDeepThinking: true,
-      });
-      if (res.data?.optimalSolution) {
-        setSolution(res.data.optimalSolution);
-      } else {
-        setSolution({
-          approach: `One-Pass Hash Map Technique: We iterate through the array once while inserting elements into a hash table. At each element, we calculate the required target complement and check for its presence in O(1) average time.`,
-          timeComplexity: 'O(N)',
-          spaceComplexity: 'O(N)',
-          walkthrough: `1. Initialize an empty hash table.\n2. Iterate through each element nums[i].\n3. Calculate complement = target - nums[i].\n4. If complement exists in map, return indices.\n5. Otherwise insert nums[i] -> i and continue.`,
-          optimalCode: language === 'cpp'
-            ? `class Solution {\npublic:\n    vector<int> twoSum(vector<int>& nums, int target) {\n        unordered_map<int, int> seen;\n        for (int i = 0; i < nums.size(); ++i) {\n            int complement = target - nums[i];\n            if (seen.count(complement)) {\n                return {seen[complement], i};\n            }\n            seen[nums[i]] = i;\n        }\n        return {};\n    }\n};`
-            : `class Solution:\n    def twoSum(self, nums: List[int], target: int) -> List[int]:\n        seen = {}\n        for i, num in enumerate(nums):\n            complement = target - num\n            if complement in seen:\n                return [seen[complement], i]\n            seen[num] = i\n        return []`
-        });
-      }
-    } catch (e) {
-      setSolution({
-        approach: 'Optimal Algorithm: Utilizes single-pass hash mapping to achieve O(N) linear time execution.',
-        timeComplexity: 'O(N)',
-        spaceComplexity: 'O(N)',
-        walkthrough: '1. Scan elements.\n2. Look up complement in hash map.\n3. Return result indices.',
-        optimalCode: `// Optimal ${language} solution\n`
-      });
+      const { data } = await api.post('/problems/workspace/solution', { problemStatement, language, useDeepThinking });
+      setSolution(data);
+    } catch (err) {
+      setSolutionError(apiErrorMessage(err, 'Could not load the solution. Please try again.'));
     } finally {
       setLoadingSolution(false);
     }
@@ -186,7 +177,8 @@ export default function ProblemDetail() {
     return (
       <div style={{ textAlign: 'center', padding: '100px 20px', background: '#1a1a1a', minHeight: '100vh', color: '#eff1f6' }}>
         <SparklesIcon size={32} color="#ffa116" />
-        <p style={{ marginTop: 14, fontSize: 16, fontWeight: 600 }}>Loading LeetCode Workspace...</p>
+        <p style={{ marginTop: 14, fontSize: 16, fontWeight: 600 }}>{problemError || 'Loading LeetCode Workspace...'}</p>
+        {problemError && <Link to="/problems">Browse problems</Link>}
       </div>
     );
   }
@@ -219,7 +211,7 @@ export default function ProblemDetail() {
             className="btn-run-code"
           >
             <PlayIcon size={13} color="#eff1f6" />
-            <span>Run</span>
+            <span>AI Preview</span>
           </button>
 
           <button
@@ -290,7 +282,7 @@ export default function ProblemDetail() {
             <button
               onClick={() => {
                 setActiveTab('solution');
-                if (!solution) handleGetSolution();
+                if (!solution && !loadingSolution) handleGetSolution();
               }}
               className={`lc-pane-tab-btn ${activeTab === 'solution' ? 'active' : ''}`}
             >
@@ -417,7 +409,12 @@ export default function ProblemDetail() {
             {/* Solutions Tab */}
             {activeTab === 'solution' && (
               <div className="lc-solutions-container">
-                {loadingSolution || !solution ? (
+                {!loadingSolution && !solution ? (
+                  <div>
+                    {solutionError && <p role="alert">{solutionError}</p>}
+                    <button className="btn-run-code" onClick={handleGetSolution}>Load solution</button>
+                  </div>
+                ) : loadingSolution ? (
                   <div style={{ textAlign: 'center', padding: '40px 0', color: '#9ca3af' }}>
                     <SparklesIcon size={24} color="#ffa116" />
                     <p style={{ marginTop: 8 }}>Computing full optimal approach walkthrough...</p>
@@ -463,38 +460,39 @@ export default function ProblemDetail() {
             {/* Submissions / AI Diagnosis Tab */}
             {activeTab === 'submissions' && (
               <div className="lc-submissions-container">
-                {!submission && !submitting && (
+                {submissionError && <p role="alert">{submissionError}</p>}
+                {!submission && !submitting && !submissionError && (
                   <div style={{ textAlign: 'center', padding: '40px 0', color: '#909090' }}>
                     <CheckCircleIcon size={32} color="#444444" />
-                    <p style={{ marginTop: 10 }}>Click <strong>Submit</strong> or <strong>Run</strong> above to test code against sandboxed judge.</p>
+                    <p style={{ marginTop: 10 }}>Click <strong>Submit</strong> to save your attempt or <strong>AI Preview</strong> to preview AI feedback.</p>
                   </div>
                 )}
 
                 {submitting && (
                   <div style={{ textAlign: 'center', padding: '40px 0', color: '#ffa116' }}>
                     <SparklesIcon size={32} color="#ffa116" />
-                    <p style={{ marginTop: 10, fontWeight: 600 }}>Executing code & checking invariants with AI Sandbox...</p>
+                    <p style={{ marginTop: 10, fontWeight: 600 }}>Evaluating your code...</p>
                   </div>
                 )}
 
                 {submission && (
                   <div>
-                    <div className={`sub-verdict-banner ${submission.verdict?.toLowerCase().includes('accepted') ? 'passed' : 'failed'}`}>
+                    <div className={`sub-verdict-banner ${submission.verdict?.trim().toLowerCase() === 'accepted' ? 'passed' : 'failed'}`}>
                       <div className="verdict-title-row">
-                        {submission.verdict?.toLowerCase().includes('accepted') ? (
+                        {submission.verdict?.trim().toLowerCase() === 'accepted' ? (
                           <CheckCircleIcon size={20} color="#00b8a3" />
                         ) : (
                           <AlertTriangleIcon size={20} color="#ff375f" />
                         )}
-                        <span>{submission.verdict || 'Accepted'}</span>
+                        <span>{submission.verdict}</span>
                       </div>
 
                       <div className="complexity-pills-row">
                         <span className="complexity-pill-tag">
-                          ⏱ {submission.timeComplexity || 'O(N)'}
+                          ⏱ {submission.timeComplexity || 'Unavailable'}
                         </span>
                         <span className="complexity-pill-tag">
-                          💾 {submission.spaceComplexity || 'O(1)'}
+                          💾 {submission.spaceComplexity || 'Unavailable'}
                         </span>
                       </div>
                     </div>
@@ -504,7 +502,7 @@ export default function ProblemDetail() {
                         AI Evaluation & Complexity Note
                       </h4>
                       <p style={{ fontSize: 13, color: '#9ca3af', lineHeight: 1.6 }}>
-                        {submission.summary || 'Code compiles cleanly with optimal algorithmic bounds.'}
+                        {submission.summary}
                       </p>
                     </div>
 
@@ -515,7 +513,7 @@ export default function ProblemDetail() {
                       </div>
                     )}
 
-                    {submission.issues && (
+                    {Boolean(submission.issues?.length) && (
                       <div style={{ background: 'rgba(255,55,95,0.08)', border: '1px solid #ff375f', padding: 14, borderRadius: 8, marginTop: 12 }}>
                         <strong style={{ color: '#ff375f', fontSize: 13 }}>⚠️ Issues & Edge Cases:</strong>
                         <p style={{ fontSize: 13, color: '#d1d5db', marginTop: 4 }}>
@@ -583,7 +581,7 @@ export default function ProblemDetail() {
                 onClick={() => setConsoleTab('result')}
                 className={`console-tab-btn ${consoleTab === 'result' ? 'active' : ''}`}
               >
-                Test Result
+                Evaluation Result
               </button>
             </div>
 
@@ -603,18 +601,20 @@ export default function ProblemDetail() {
               {consoleTab === 'result' && (
                 <div>
                   {submitting ? (
-                    <p style={{ color: '#ffa116', fontSize: 13 }}>Evaluating test cases in sandbox...</p>
+                    <p style={{ color: '#ffa116', fontSize: 13 }}>Evaluating your code...</p>
+                  ) : submissionError ? (
+                    <p role="alert">{submissionError}</p>
                   ) : submission ? (
                     <div>
-                      <span style={{ color: submission.verdict?.toLowerCase().includes('accepted') ? '#00b8a3' : '#ff375f', fontWeight: 700 }}>
-                        {submission.verdict || 'Accepted'}
+                      <span style={{ color: submission.verdict?.trim().toLowerCase() === 'accepted' ? '#00b8a3' : '#ff375f', fontWeight: 700 }}>
+                        {submission.verdict}
                       </span>
                       <p style={{ fontSize: 12.5, color: '#9ca3af', marginTop: 4 }}>
                         Time: {submission.timeComplexity} | Space: {submission.spaceComplexity}
                       </p>
                     </div>
                   ) : (
-                    <p style={{ color: '#8a8a8a', fontSize: 13 }}>You must run your code first.</p>
+                    <p style={{ color: '#8a8a8a', fontSize: 13 }}>Preview or submit your code to see feedback.</p>
                   )}
                 </div>
               )}

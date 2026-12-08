@@ -29,14 +29,7 @@ export default function Signup() {
       login(res.data.token, res.data.user || { name, email });
       navigate('/problems');
     } catch (err) {
-      if (!err.response || err.code === 'ERR_NETWORK' || err.message?.includes('Network Error')) {
-        const fallbackToken = 'offline_session_' + Date.now();
-        const fallbackUser = { name: name || email.split('@')[0], email, isOffline: true };
-        login(fallbackToken, fallbackUser);
-        navigate('/problems');
-      } else {
-        setError(err.response?.data?.error || 'Signup failed. Please try again.');
-      }
+      setError(err.response?.data?.error || 'Could not reach the server. Please try again.');
     } finally {
       setLoading(false);
     }

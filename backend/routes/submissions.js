@@ -13,6 +13,10 @@ router.post('/',auth,async (req,res) => {
         const problem = await Problem.findById(problemId) ; 
         if (!problem) return res.status(404).json({error:'Problem Not Found'})
         
+        if (!problem.sampleTestCases?.length) {
+            return res.status(422).json({ error: 'This problem has no test cases configured' });
+        }
+
         const results = await judgeSubmission(language,code,problem.sampleTestCases) 
         const status = results.every(r=>r.passed) ? 'passed' : 'failed'
         let aiComplexity = null 
@@ -42,8 +46,8 @@ router.post('/',auth,async (req,res) => {
 
 router.get('/:id',auth,async (req,res) => {
     try {
-        const submission = await Submission.findById(req.params.id) ; 
-        if (!submission) res.status(404).json({error:'Submission Not Found'}) ;
+        const submission = await Submission.findOne({ _id: req.params.id, userId: req.userId });
+        if (!submission) return res.status(404).json({error:'Submission Not Found'}) ;
         res.json(submission)
     } catch (err) {
         res.status(500).json({error:err.message})
@@ -54,7 +58,7 @@ router.get('/:id',auth,async (req,res) => {
 
 router.get('/',auth , async (req,res) => {
     try {
-        const submissions = await Submission.find({userId: req.userId}).populate('problemId','title difficulty')
+        const submissions = await Submission.find({userId: req.userId}).populate('problemId','title difficulty').sort({ createdAt: -1 })
         res.json(submissions)
     } catch (err) {
         res.status(500).json({error:err.message}) 
@@ -64,7 +68,7 @@ router.get('/',auth , async (req,res) => {
 router.post('/:id/hint', auth, async (req, res) => {
   try {
     const { hintLevel } = req.body; // 1, 2, or 3
-    const submission = await Submission.findById(req.params.id).populate('problemId');
+    const submission = await Submission.findOne({ _id: req.params.id, userId: req.userId }).populate('problemId');
     if (!submission) return res.status(404).json({ error: 'Submission not found' });
 
     const failedCase = submission.results.find(r => !r.passed);
@@ -84,7 +88,7 @@ router.post('/:id/hint', auth, async (req, res) => {
 
 router.get('/:id/empirical-complexity', auth, async (req, res) => {
   try {
-    const submission = await Submission.findById(req.params.id);
+    const submission = await Submission.findOne({ _id: req.params.id, userId: req.userId });
     if (!submission) return res.status(404).json({ error: 'Submission not found' });
 
     const timings = await empiricalCheck(submission.language, submission.code);
@@ -97,7 +101,7 @@ router.get('/:id/empirical-complexity', auth, async (req, res) => {
 // Evaluate user's approach — structured AI feedback
 router.post('/:id/evaluate', auth, async (req, res) => {
   try {
-    const submission = await Submission.findById(req.params.id).populate('problemId');
+    const submission = await Submission.findOne({ _id: req.params.id, userId: req.userId }).populate('problemId');
     if (!submission) return res.status(404).json({ error: 'Submission not found' });
 
     const feedback = await evaluateApproach(

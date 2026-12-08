@@ -119,8 +119,8 @@ export default function App() {
             <Route path="/signup" element={<Signup />} />
             <Route path="/problems" element={<ProblemList />} />
             <Route path="/problems/:id" element={<ProblemDetail />} />
-            <Route path="/custom" element={<CustomProblem />} />
-            <Route path="/profile" element={<Profile />} />
+            <Route path="/custom" element={<PrivateRoute><CustomProblem /></PrivateRoute>} />
+            <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
             <Route path="*" element={<Navigate to="/" />} />
           </Routes>
         </main>

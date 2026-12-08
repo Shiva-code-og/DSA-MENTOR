@@ -2,7 +2,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import Editor from '@monaco-editor/react';
-import api from '../api/axios';
+import api, { apiErrorMessage } from '../api/axios';
 import {
   SparklesIcon,
   BrainIcon,
@@ -50,6 +50,7 @@ public:
       return;
     }
     setEvaluating(true);
+    setActiveTab('approach');
     setResult(null);
     setError(null);
     try {
@@ -61,12 +62,7 @@ public:
       });
       setResult(res.data);
     } catch (err) {
-      const msg =
-        err.response?.data?.error ||
-        err.response?.data?.message ||
-        err.message ||
-        'Evaluation failed';
-      setError(msg);
+      setError(apiErrorMessage(err, 'Evaluation failed. Please try again.'));
     } finally {
       setEvaluating(false);
     }

@@ -4,17 +4,22 @@ const CustomSubmission = require('../models/CustomSubmission');
 const auth = require('../middleware/auth');
 
 const router = express.Router();
-const { generateTestCases, getSolution, evaluateCustomProblem } = require('../services/ai');
+const { generateTestCases, generateHint, getSolution, evaluateCustomProblem } = require('../services/ai');
 
 // Evaluate any custom user problem + code & save to user's history
 router.post('/custom-evaluate', auth, async (req, res) => {
   try {
-    const { problemStatement, code, language = 'cpp', useDeepThinking = false } = req.body;
-    if (!problemStatement || !code) {
+    const { problemStatement, code, language = 'cpp', useDeepThinking = false, save = true, sampleInput = '' } = req.body;
+    if (typeof problemStatement !== 'string' || !problemStatement.trim() ||
+        typeof code !== 'string' || !code.trim()) {
       return res.status(400).json({ error: 'Problem statement and code are required' });
     }
 
-    const evaluation = await evaluateCustomProblem(problemStatement, code, language, useDeepThinking);
+    if (!['cpp', 'python'].includes(language) || typeof sampleInput !== 'string') {
+      return res.status(400).json({ error: 'Invalid language or sample input' });
+    }
+    const evaluation = await evaluateCustomProblem(problemStatement, code, language, useDeepThinking === true, sampleInput);
+    if (save === false) return res.json(evaluation);
     
     // Save to user's personal history
     const saved = await CustomSubmission.create({
@@ -31,7 +36,28 @@ router.post('/custom-evaluate', auth, async (req, res) => {
       createdAt: saved.createdAt
     });
   } catch (err) {
-    res.status(500).json({ error: err.message });
+    res.status(err.status === 503 ? 503 : 500).json({
+      error: err.status === 503 ? err.message : 'Could not save your evaluation. Please try again.'
+    });
+  }
+});
+
+router.post('/workspace/hint', auth, async (req, res) => {
+  try {
+    const { problemStatement, code, hintLevel } = req.body;
+    const hint = await generateHint(problemStatement, code, null, hintLevel);
+    res.json({ hint });
+  } catch (err) {
+    res.status(err.status === 503 ? 503 : 500).json({ error: err.message });
+  }
+});
+
+router.post('/workspace/solution', auth, async (req, res) => {
+  try {
+    const { problemStatement, language, useDeepThinking } = req.body;
+    res.json(await getSolution(problemStatement, language, useDeepThinking));
+  } catch (err) {
+    res.status(err.status === 503 ? 503 : 500).json({ error: err.message });
   }
 });
 

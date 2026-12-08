@@ -28,15 +28,7 @@ export default function Login() {
       login(res.data.token, res.data.user || { email, name: email.split('@')[0] });
       navigate('/problems');
     } catch (err) {
-      // If server is unreachable or offline, provide seamless fallback session
-      if (!err.response || err.code === 'ERR_NETWORK' || err.message?.includes('Network Error')) {
-        const fallbackToken = 'offline_session_' + Date.now();
-        const fallbackUser = { email, name: email.split('@')[0], isOffline: true };
-        login(fallbackToken, fallbackUser);
-        navigate('/problems');
-      } else {
-        setError(err.response?.data?.error || 'Invalid email or password');
-      }
+      setError(err.response?.data?.error || 'Could not reach the server. Please try again.');
     } finally {
       setLoading(false);
     }

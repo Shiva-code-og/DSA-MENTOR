@@ -97,11 +97,13 @@ async function judgeSubmission(language, code, testCases) {
     const results = [];
     for (const test of testCases) {
         const result = await runCode(language, code, test.input);
-        const compileError = result.compile && result.compile.code !== 0 ? result.compile.output : '';
+        const compileError = result.compile?.code
+            ? result.compile.output || result.compile.stderr || 'Compilation failed'
+            : '';
         const runtimeStdout = result.run ? result.run.stdout : '';
         const runtimeStderr = result.run ? result.run.stderr : '';
         const isTLE = result.run && (result.run.signal === 'SIGKILL' || result.run.signal === 'SIGTERM');
-        const hasRuntimeError = !result.run || result.run.code !== 0 || result.run.signal !== null;
+        const hasRuntimeError = !result.run || result.run.code !== 0 || Boolean(result.run.signal);
 
         let status = 'Accepted';
         if (compileError) {
