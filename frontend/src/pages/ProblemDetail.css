@@ -633,3 +633,52 @@
     grid-template-rows: 1fr 1fr;
   }
 }
+
+/* Guided practice uses the same dark workspace palette as the editor. */
+.guided-practice {
+  display: grid;
+  gap: 16px;
+  padding: 16px;
+  color: #e5e7eb;
+}
+
+.guided-practice section {
+  display: grid;
+  gap: 10px;
+  justify-items: start;
+  padding: 16px;
+  border: 1px solid #404040;
+  border-radius: 10px;
+  background: #222;
+}
+
+.guided-practice h3,
+.guided-practice p {
+  margin: 0 0 6px;
+}
+
+.guided-practice textarea {
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #595959;
+  border-radius: 6px;
+  background: #181818;
+  color: inherit;
+  font: inherit;
+  resize: vertical;
+}
+
+.guided-practice summary {
+  color: #ffd580;
+  cursor: pointer;
+}
+
+.guided-practice ol {
+  margin: 8px 0;
+  padding-left: 24px;
+}
+
+.guided-practice a {
+  color: #ffd580;
+  text-decoration: underline;
+}

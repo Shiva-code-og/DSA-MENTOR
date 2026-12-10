@@ -3,6 +3,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { fetchChapterModules, fetchRandomLeetCodeProblem, CHAPTER_CONFIGS } from '../api/modulesData';
 import api from '../api/axios';
+import { chapterPracticeFocus, videoPracticeKey } from '../api/guidedPractice';
 import { useAuth } from '../context/AuthContext';
 import {
   SparklesIcon,
@@ -113,6 +114,7 @@ export default function ProblemList() {
   const toggleSolved = (pId, e) => {
     e.stopPropagation();
     setSolvedProblems(prev => {
+      if (!prev[pId] && localStorage.getItem(videoPracticeKey(user?.id, pId))) return prev;
       const updated = { ...prev, [pId]: !prev[pId] };
       try {
         localStorage.setItem(solvedStorageKey, JSON.stringify(updated));
@@ -613,13 +615,24 @@ export default function ProblemList() {
                               <span className="section-title-text">Must-Do Conceptual Anchors</span>
                             </div>
                             <span className="section-description-text">
-                              Solve these first to master the core paradigm and mental model
+                              {chapterPracticeFocus[module.chapterNumber - 1]}
                             </span>
                           </div>
+
+                          <nav className="chapter-practice-path" aria-label="Guided problem order">
+                            <ol>
+                              {module.mustDoConceptSums.map(p => (
+                                <li key={p.id}><Link to={`/problems/${p.frontendQuestionId || p.id}`}>{p.title}</Link></li>
+                              ))}
+                            </ol>
+                          </nav>
 
                           <div className="problems-grid">
                             {module.mustDoConceptSums.map((p) => {
                               const isSolved = Boolean(solvedProblems[p.id]);
+                              const practiceOnly = Boolean(localStorage.getItem(
+                                videoPracticeKey(user?.id, p.frontendQuestionId || p.id)
+                              ));
                               const diffClass = p.difficulty.toLowerCase();
 
                               return (
@@ -631,7 +644,8 @@ export default function ProblemList() {
                                     <button
                                       className={`solved-checkbox-btn ${isSolved ? 'checked' : ''}`}
                                       onClick={(e) => toggleSolved(p.id, e)}
-                                      title={isSolved ? "Mark as Unsolved" : "Mark as Solved"}
+                                      disabled={practiceOnly && !isSolved}
+                                      title={isSolved ? "Mark as Unsolved" : practiceOnly ? "Video practice earns no credit" : "Mark as Solved"}
                                     >
                                       {isSolved && <CheckIcon size={14} color="#fff" />}
                                     </button>
@@ -649,6 +663,7 @@ export default function ProblemList() {
 
                                       <div className="problem-badges-row">
                                         <span className={`diff-pill ${diffClass}`}>{p.difficulty}</span>
+                                        {practiceOnly && <span className="pattern-pill">Practice only</span>}
                                         {p.pattern && (
                                           <span className="pattern-pill">
                                             <TargetIcon size={11} color="#64748b" /> {p.pattern}

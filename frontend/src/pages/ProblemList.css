@@ -1034,3 +1034,17 @@
     grid-template-columns: repeat(2, 1fr);
   }
 }
+
+.chapter-practice-path ol {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 28px;
+  margin: 0 0 16px;
+  padding-left: 24px;
+}
+
+.chapter-practice-path a {
+  color: #9f1239;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

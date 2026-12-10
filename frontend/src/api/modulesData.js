@@ -4,6 +4,7 @@
 const LEETCODE_API_URL = 'https://raw.githubusercontent.com/PPsteven/leetcode-tool/master/problems.json';
 
 // Optional API Key support (from environment or runtime)
+const CHAPTER_CACHE_KEY = 'dsa_dynamic_chapter_modules_v2';
 const API_KEY = import.meta.env?.VITE_LEETCODE_API_KEY || '';
 
 // 16 Chapter Definitions with Conceptual Cheatsheets and Pattern Rules
@@ -20,7 +21,7 @@ export const CHAPTER_CONFIGS = [
       keyPatterns: ['Complement Lookup (Target - Current)', 'Character Frequency Arrays (size 26)', 'Prefix Product & Running Accumulators', 'Hash Set Continuous Range Probing'],
       pitfalls: 'Be mindful of hash collisions in worst-case scenarios and integer overflow when computing products or large prefix sums.'
     },
-    anchorIds: ["1", "217", "242"],
+    anchorIds: ["217", "1", "242"],
     qualifierIds: ["49", "238", "128", "560"],
     topicKeywords: ['array', 'hash', 'hash-table', 'map', 'counting']
   },
@@ -52,8 +53,8 @@ export const CHAPTER_CONFIGS = [
       keyPatterns: ['Fixed Size Window (Rolling Sum/Max)', 'Dynamic Expanding/Shrinking Window', 'Hash Map Last-Seen Index Window', 'Character Count Replacements'],
       pitfalls: 'Ensure the left pointer only moves forward and does not reset to earlier positions.'
     },
-    anchorIds: ["121", "3"],
-    qualifierIds: ["424", "76", "239", "567"],
+    anchorIds: ["121", "643", "3"],
+    qualifierIds: ["424", "567", "76", "239"],
     topicKeywords: ['sliding-window', 'sliding window', 'window']
   },
   {
@@ -68,8 +69,8 @@ export const CHAPTER_CONFIGS = [
       keyPatterns: ['Matching Parentheses / LIFO Matching', 'Min/Max Auxiliary Stack', 'Monotonic Decreasing Stack for Next Greater Element', 'Histogram Boundary Resolution'],
       pitfalls: 'Always store indices (rather than just values) on monotonic stacks if distance or area calculations are required.'
     },
-    anchorIds: ["20", "155"],
-    qualifierIds: ["739", "84", "150", "853"],
+    anchorIds: ["20", "155", "739"],
+    qualifierIds: ["150", "853", "84"],
     topicKeywords: ['stack', 'monotonic-stack']
   },
   {
@@ -84,8 +85,8 @@ export const CHAPTER_CONFIGS = [
       keyPatterns: ['Standard Sorted Array Midpoint', 'Binary Search on Rotated Arrays (identify sorted half)', 'Binary Search on Solution Range (Koko Bananas)', '2D Matrix Flattening'],
       pitfalls: 'Always use mid = low + (high - low) / 2 to avoid 32-bit integer overflow in C++ and Java.'
     },
-    anchorIds: ["704", "74"],
-    qualifierIds: ["875", "153", "33", "981"],
+    anchorIds: ["704", "74", "875"],
+    qualifierIds: ["153", "33", "981"],
     topicKeywords: ['binary-search', 'binary search']
   },
   {
@@ -116,8 +117,8 @@ export const CHAPTER_CONFIGS = [
       keyPatterns: ['Depth-First Search (DFS) Post-Order Accumulation', 'Breadth-First Search (BFS) Queue Snapshot per Level', 'Tree Inversion / Mirroring', 'Global Path Sum Tracking via Bubble Up'],
       pitfalls: 'Distinguish between the value returned to the parent recursion vs the global answer updated across the entire tree.'
     },
-    anchorIds: ["226", "104", "100"],
-    qualifierIds: ["102", "572", "124", "110", "297"],
+    anchorIds: ["104", "226", "100"],
+    qualifierIds: ["102", "572", "110", "105", "124", "297"],
     topicKeywords: ['tree', 'binary-tree', 'breadth-first-search', 'depth-first-search']
   },
   {
@@ -132,8 +133,8 @@ export const CHAPTER_CONFIGS = [
       keyPatterns: ['Directional Ancestor Search (LCA in BST)', 'Range Propagation (minVal < val < maxVal)', 'In-Order Traversal Kth Element', 'Preorder & Inorder Tree Reconstruction'],
       pitfalls: 'A node is NOT just greater than its immediate left child—it must be greater than ALL nodes in its entire left subtree. Pass min/max bounds downwards!'
     },
-    anchorIds: ["235", "98"],
-    qualifierIds: ["230", "105", "450"],
+    anchorIds: ["98", "235"],
+    qualifierIds: ["230", "701", "450"],
     topicKeywords: ['binary-search-tree', 'bst']
   },
   {
@@ -149,7 +150,7 @@ export const CHAPTER_CONFIGS = [
       pitfalls: 'Always append a copy of the accumulator path (path[:]) when adding to results, not the mutable reference itself!'
     },
     anchorIds: ["78", "46"],
-    qualifierIds: ["39", "79", "51", "90", "131", "17"],
+    qualifierIds: ["90", "39", "17", "79", "131", "51"],
     topicKeywords: ['backtracking', 'recursion']
   },
   {
@@ -181,7 +182,7 @@ export const CHAPTER_CONFIGS = [
       pitfalls: 'Mark grid cells as visited immediately upon pushing to the BFS queue, not when dequeuing, to avoid redundant enqueueing and TLE.'
     },
     anchorIds: ["200", "133"],
-    qualifierIds: ["994", "417", "130", "286"],
+    qualifierIds: ["994", "130", "417", "1091"],
     topicKeywords: ['graph', 'matrix', 'flood-fill']
   },
   {
@@ -196,8 +197,8 @@ export const CHAPTER_CONFIGS = [
       keyPatterns: ['Kahn’s In-Degree Algorithm (Topological Sort)', '3-State Color Cycle Detection (White/Gray/Black)', 'Disjoint Set Union (Union-Find with Rank & Path Compression)', 'Minimum Spanning Trees'],
       pitfalls: 'If in-degree BFS finishes without processing all V vertices, a cycle exists!'
     },
-    anchorIds: ["207", "210"],
-    qualifierIds: ["684", "323", "261", "1584"],
+    anchorIds: ["207", "210", "684"],
+    qualifierIds: ["547", "1319", "1584"],
     topicKeywords: ['topological-sort', 'union-find', 'disjoint-set']
   },
   {
@@ -228,8 +229,8 @@ export const CHAPTER_CONFIGS = [
       keyPatterns: ['Grid Path Counting (Unique Paths)', 'Longest Common Subsequence (LCS Matrix)', 'Edit Distance (Insert / Delete / Replace)', 'Center Expansion vs Matrix Interval DP'],
       pitfalls: 'Take special care with 1-based indexing for strings in DP tables to handle empty string base cases cleanly.'
     },
-    anchorIds: ["62", "1143"],
-    qualifierIds: ["5", "647", "72", "309", "518", "494"],
+    anchorIds: ["62", "63", "1143"],
+    qualifierIds: ["64", "72", "647", "518", "494"],
     topicKeywords: ['2d-dynamic-programming', 'lcs', 'edit-distance']
   },
   {
@@ -245,7 +246,7 @@ export const CHAPTER_CONFIGS = [
       pitfalls: 'Do not forget to handle completely disjoint intervals that sit before or after the merge candidate.'
     },
     anchorIds: ["56", "57"],
-    qualifierIds: ["435", "252", "253", "1851"],
+    qualifierIds: ["986", "435", "2406", "1851"],
     topicKeywords: ['intervals', 'greedy', 'sweep-line']
   },
   {
@@ -260,8 +261,8 @@ export const CHAPTER_CONFIGS = [
       keyPatterns: ['Standard 26-Array TrieNode', 'Prefix Matching with startsWith', 'Backtracking DFS with Wildcards (.)', 'Trie + Grid Boggle Search'],
       pitfalls: 'Remember to free/garbage-collect unused child pointers if implementing in C++.'
     },
-    anchorIds: ["208"],
-    qualifierIds: ["211", "212"],
+    anchorIds: ["208", "211"],
+    qualifierIds: ["212"],
     topicKeywords: ['trie', 'prefix-tree']
   }
 ];
@@ -370,7 +371,7 @@ export async function fetchChapterModules(customApiKey = API_KEY) {
 
   // Check sessionStorage
   try {
-    const cached = sessionStorage.getItem('dsa_dynamic_chapter_modules');
+    const cached = sessionStorage.getItem(CHAPTER_CACHE_KEY);
     if (cached) {
       dynamicModulesCache = JSON.parse(cached);
       return dynamicModulesCache;
@@ -417,7 +418,7 @@ export async function fetchChapterModules(customApiKey = API_KEY) {
 
   dynamicModulesCache = builtModules;
   try {
-    sessionStorage.setItem('dsa_dynamic_chapter_modules', JSON.stringify(builtModules));
+    sessionStorage.setItem(CHAPTER_CACHE_KEY, JSON.stringify(builtModules));
   } catch (e) {
     // Ignore
   }

@@ -18,6 +18,10 @@ import {
   ChevronLeftIcon,
   ChevronRightIcon
 } from '../components/Icons';
+import { CHAPTER_CONFIGS } from '../api/modulesData';
+import { guidedPractice, videoPracticeKey } from '../api/guidedPractice';
+import { useAuth } from '../context/AuthContext';
+import GuidedPractice from '../components/GuidedPractice';
 import './ProblemDetail.css';
 
 export default function ProblemDetail() {
@@ -27,7 +31,9 @@ export default function ProblemDetail() {
 
 function ProblemWorkspace({ id }) {
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [problem, setProblem] = useState(null);
+  const [problemStatement, setProblemStatement] = useState('');
   const [code, setCode] = useState('');
   const [language, setLanguage] = useState('cpp');
   const [activeTab, setActiveTab] = useState('description'); // 'description' | 'hints' | 'solution' | 'submissions'
@@ -51,6 +57,10 @@ function ProblemWorkspace({ id }) {
       if (!p) throw new Error('Problem not found');
       if (isMounted) {
         setProblem(p);
+        const statement = p.html
+          ? new DOMParser().parseFromString(p.html, 'text/html').body.textContent.trim()
+          : p.statement;
+        setProblemStatement(`${p.title}\n\n${statement}`);
         const starter = p.starterCode?.[language] || (
           language === 'cpp'
             ? `class Solution {\npublic:\n    // Write your solution for ${p.title}\n    \n};`
@@ -85,7 +95,30 @@ function ProblemWorkspace({ id }) {
     }
   };
 
+  const problemId = String(problem?.frontendQuestionId || id);
+  const lesson = guidedPractice[problemId];
+  const chapter = CHAPTER_CONFIGS.find(({ anchorIds, qualifierIds }) =>
+    anchorIds.includes(problemId) || qualifierIds.includes(problemId)
+  );
+  const chapterPath = chapter ? [...chapter.anchorIds, ...chapter.qualifierIds] : [];
+  const chapterIndex = chapterPath.indexOf(problemId);
+  const previousId = chapterPath[chapterIndex - 1];
+  const nextId = chapterPath[chapterIndex + 1];
+  const practiceKey = videoPracticeKey(user?.id, problemId);
+  const [openedVideo, setOpenedVideo] = useState(false);
+  const videoPractice = Boolean(lesson && (openedVideo || localStorage.getItem(practiceKey)));
+
+  const openVideo = () => {
+    localStorage.setItem(practiceKey, '1');
+    setOpenedVideo(true);
+    window.open(`https://www.youtube.com/watch?v=${lesson[4]}`, '_blank', 'noopener,noreferrer');
+  };
+
   const handleNextProblem = async () => {
+    if (chapter) {
+      if (nextId) navigate(`/problems/${nextId}`);
+      return;
+    }
     const list = await fetchAllLeetCodeProblems();
     const curIdx = list.findIndex(p => String(p.frontendQuestionId || p.id) === String(id));
     if (curIdx !== -1 && curIdx < list.length - 1) {
@@ -95,6 +128,10 @@ function ProblemWorkspace({ id }) {
   };
 
   const handlePrevProblem = async () => {
+    if (chapter) {
+      if (previousId) navigate(`/problems/${previousId}`);
+      return;
+    }
     const list = await fetchAllLeetCodeProblems();
     const curIdx = list.findIndex(p => String(p.frontendQuestionId || p.id) === String(id));
     if (curIdx > 0) {
@@ -103,9 +140,8 @@ function ProblemWorkspace({ id }) {
     }
   };
 
-  const problemStatement = problem ? `${problem.title}\n\n${problem.statement}` : '';
-
   const handleSubmitOrRun = async (save) => {
+    if (lesson && (videoPractice || localStorage.getItem(practiceKey))) save = false;
     setSubmitting(true);
     setConsoleTab('result');
     setActiveTab('submissions');
@@ -195,10 +231,10 @@ function ProblemWorkspace({ id }) {
           </Link>
 
           <div className="topbar-nav-arrows">
-            <button onClick={handlePrevProblem} className="btn-nav-arrow" title="Previous Problem">
+            <button onClick={handlePrevProblem} className="btn-nav-arrow" title="Previous Problem" disabled={Boolean(chapter && !previousId)}>
               <ChevronLeftIcon size={14} />
             </button>
-            <button onClick={handleNextProblem} className="btn-nav-arrow" title="Next Problem">
+            <button onClick={handleNextProblem} className="btn-nav-arrow" title="Next Problem" disabled={Boolean(chapter && !nextId)}>
               <ChevronRightIcon size={14} />
             </button>
           </div>
@@ -216,7 +252,7 @@ function ProblemWorkspace({ id }) {
 
           <button
             onClick={() => handleSubmitOrRun(true)}
-            disabled={submitting}
+            disabled={submitting || videoPractice}
             className="btn-submit-code"
           >
             {submitting ? (
@@ -227,7 +263,7 @@ function ProblemWorkspace({ id }) {
             ) : (
               <>
                 <CheckCircleIcon size={14} color="#ffffff" />
-                <span>Submit</span>
+                <span>{videoPractice ? 'Practice only' : 'Submit'}</span>
               </>
             )}
           </button>
@@ -271,24 +307,26 @@ function ProblemWorkspace({ id }) {
             <button
               onClick={() => {
                 setActiveTab('hints');
-                if (!hint) handleGetHint();
+                if (!lesson && !hint) handleGetHint();
               }}
               className={`lc-pane-tab-btn ${activeTab === 'hints' ? 'active' : ''}`}
             >
               <LightbulbIcon size={14} />
-              <span>Editorial & Hints</span>
+              <span>{lesson ? 'Editorial & Links' : 'Editorial & Hints'}</span>
             </button>
 
-            <button
-              onClick={() => {
-                setActiveTab('solution');
-                if (!solution && !loadingSolution) handleGetSolution();
-              }}
-              className={`lc-pane-tab-btn ${activeTab === 'solution' ? 'active' : ''}`}
-            >
-              <SparklesIcon size={14} />
-              <span>Solutions</span>
-            </button>
+            {!lesson && (
+              <button
+                onClick={() => {
+                  setActiveTab('solution');
+                  if (!solution && !loadingSolution) handleGetSolution();
+                }}
+                className={`lc-pane-tab-btn ${activeTab === 'solution' ? 'active' : ''}`}
+              >
+                <SparklesIcon size={14} />
+                <span>Solutions</span>
+              </button>
+            )}
 
             <button
               onClick={() => setActiveTab('submissions')}
@@ -345,6 +383,18 @@ function ProblemWorkspace({ id }) {
                   )}
                 </div>
 
+                {lesson && (
+                  <div className="guided-practice">
+                    <section>
+                      <h3>Need a starting point?</h3>
+                      <p>{lesson[1]}</p>
+                      <button className="btn-get-hint" onClick={() => setActiveTab('hints')}>
+                        Open guided practice
+                      </button>
+                    </section>
+                  </div>
+                )}
+
                 <div className="lc-prob-body">
                   {problem.html ? (
                     <div
@@ -382,8 +432,18 @@ function ProblemWorkspace({ id }) {
               </div>
             )}
 
+            {lesson && activeTab === 'hints' && (
+              <GuidedPractice
+                lesson={lesson}
+                nextId={nextId}
+                videoPractice={videoPractice}
+                onOpenVideo={openVideo}
+                busy={submitting}
+              />
+            )}
+
             {/* Editorial / Hints Tab */}
-            {activeTab === 'hints' && (
+            {!lesson && activeTab === 'hints' && (
               <div className="lc-hints-container">
                 <div className="hint-step-card">
                   <div className="hint-step-header">
@@ -407,7 +467,7 @@ function ProblemWorkspace({ id }) {
             )}
 
             {/* Solutions Tab */}
-            {activeTab === 'solution' && (
+            {!lesson && activeTab === 'solution' && (
               <div className="lc-solutions-container">
                 {!loadingSolution && !solution ? (
                   <div>
@@ -464,7 +524,9 @@ function ProblemWorkspace({ id }) {
                 {!submission && !submitting && !submissionError && (
                   <div style={{ textAlign: 'center', padding: '40px 0', color: '#909090' }}>
                     <CheckCircleIcon size={32} color="#444444" />
-                    <p style={{ marginTop: 10 }}>Click <strong>Submit</strong> to save your attempt or <strong>AI Preview</strong> to preview AI feedback.</p>
+                    <p style={{ marginTop: 10 }}>{videoPractice
+                      ? 'Use AI Preview for feedback on your practice attempt.'
+                      : 'Use Submit to save your attempt or AI Preview to get feedback.'}</p>
                   </div>
                 )}
 
